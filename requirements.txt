@@ -1,0 +1,5 @@
+# Do not raise without checking: from 0.10.35 on MediaPipe sends usage data to Google.
+mediapipe==0.10.33
+pystray==0.19.5
+pillow
+pytest
