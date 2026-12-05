@@ -1,4 +1,4 @@
-"""Mouth openness from face landmarks (pixel coordinates)."""
+"""Mouth openness from face landmarks: pixel coordinates, with depth so that head turns cancel out."""
 
 import math
 from collections.abc import Mapping
@@ -6,7 +6,7 @@ from collections.abc import Mapping
 LIP_TOP, LIP_BOTTOM = 13, 14
 MOUTH_LEFT, MOUTH_RIGHT = 78, 308
 NOSE_TIP, FACE_LEFT, FACE_RIGHT = 1, 234, 454
-TURN_LIMIT = 0.35
+TURN_LIMIT = 0.025  # only a profile; measured values down to 0.03 were still right
 
 Points = Mapping[int, tuple[float, float]]
 
