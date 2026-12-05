@@ -11,12 +11,12 @@ from tkinter import filedialog, ttk
 from . import sound
 from .calibration import CalibrationError, calibrate
 from .monitor import State
-from .seat import mask
 from .storage import LIMITS, save_settings
 
 PREPARE_S = 3.0
 CAPTURE_S = 4.0
 PREVIEW = (480, 360)
+CALIBRATE_HINT = "Please calibrate: the app needs to learn your mouth (again)."
 STATE_TEXT = {
     State.ACTIVE: "Active",
     State.ALARM: "Alarm: close your mouth and breathe through your nose!",
@@ -26,8 +26,6 @@ STATE_TEXT = {
 PHASES = (("prepare", PREPARE_S, "Get ready: keep your mouth CLOSED"), ("capture", CAPTURE_S, "Recording: mouth closed"),
           ("prepare", PREPARE_S, "Get ready: OPEN your mouth LOOSELY"),
           ("capture", CAPTURE_S, "Recording: mouth loosely open"))
-SEAT_PHASES = (("prepare", 1.0, "Sit the way you usually do"), ("capture", 3.0, "Capturing your seat"))
-SEAT_HINT = "Please click “Recapture seat” so that only your face is tracked."
 
 
 def format_duration(seconds: float) -> str:
@@ -43,9 +41,8 @@ class Window:
         self.root, self.engine, self.stats, self.settings = root, engine, stats, settings
         self._path, self._player, self._clock = settings_path, player, clock
         self._phase = None
-        self._phases = PHASES
         self._phase_end = 0.0
-        self._captures, self._seats = [], []
+        self._captures = []
         self._photo = None
 
         root.title("Nosewatch")
@@ -80,40 +77,26 @@ class Window:
         self.mouth_text = tk.StringVar(self.root)
         self.message = tk.StringVar(self.root)
         if self.settings.open_ref is None:
-            self.message.set("Welcome! Please calibrate first so the app gets to know your mouth.")
-        elif self.settings.seat is None:
-            self.message.set(SEAT_HINT)
+            self.message.set(CALIBRATE_HINT)
         ttk.Label(frame, textvariable=self.state_text, font=("Segoe UI", 12, "bold")).pack(pady=(8, 0))
         ttk.Label(frame, textvariable=self.mouth_text).pack()
         buttons = ttk.Frame(frame)
         buttons.pack(pady=6)
         self._calibrate_button = ttk.Button(buttons, text="Calibrate", command=self.start_calibration)
         self._calibrate_button.pack(side="left")
-        self._seat_button = ttk.Button(buttons, text="Recapture seat", command=self.start_seat_capture)
-        self._seat_button.pack(side="left", padx=6)
         ttk.Label(frame, textvariable=self.message, wraplength=PREVIEW[0], justify="center").pack()
 
     def start_calibration(self) -> None:
-        self._start_flow(PHASES)
-
-    def start_seat_capture(self) -> None:
-        self._start_flow(SEAT_PHASES)
-
-    def _start_flow(self, phases):
         if self._phase is not None:
             return
         self.engine.resume()
-        self._phases, self._captures, self._seats = phases, [], []
-        self._set_buttons("disabled")
+        self._captures = []
+        self._calibrate_button.state(["disabled"])
         self._enter_phase(0)
-
-    def _set_buttons(self, state):
-        for button in (self._calibrate_button, self._seat_button):
-            button.state([state])
 
     def _enter_phase(self, index):
         self._phase = index
-        kind, duration, _ = self._phases[index]
+        kind, duration, _ = PHASES[index]
         self._phase_end = self._clock() + duration
         if kind == "capture":
             self.engine.begin_capture()
@@ -121,32 +104,19 @@ class Window:
     def _advance_calibration(self):
         if self._phase is None:
             return
-        kind, _, text = self._phases[self._phase]
+        kind, _, text = PHASES[self._phase]
         left = self._phase_end - self._clock()
         if left > 0:
             self.message.set(f"{text} … {int(left) + 1}")
             return
         if kind == "capture":
             self._captures.append(self.engine.end_capture())
-            self._seats.append(self.engine.captured_seat())
-        if self._phase + 1 < len(self._phases):
+        if self._phase + 1 < len(PHASES):
             self._enter_phase(self._phase + 1)
         else:
             self._phase = None
-            self._set_buttons("!disabled")
-            if self._phases is SEAT_PHASES:
-                self._finish_seat()
-            else:
-                self._finish_calibration()
-
-    def _finish_seat(self):
-        seat = self._seats[0]
-        if seat is None:
-            self.message.set("Your face was not visible. The old seat is kept; please try again.")
-            self.show()
-            return
-        self.settings.set_seat(seat)
-        self._persist("Seat saved.")
+            self._calibrate_button.state(["!disabled"])
+            self._finish_calibration()
 
     def _finish_calibration(self):
         try:
@@ -155,8 +125,6 @@ class Window:
             self.message.set(str(error))
             return
         self.settings.closed_ref, self.settings.open_ref = result.closed_ref, result.open_ref
-        if self._seats[0] is not None:
-            self.settings.set_seat(self._seats[0])
         self._persist("Calibration saved.")
 
     def _persist(self, success):
@@ -188,13 +156,6 @@ class Window:
         if self.root.state() != "withdrawn":
             self._show_frame(status)
 
-    def preview_frame(self, status):
-        """Black outside my seat; everything is visible only while capturing."""
-        seat = self.settings.seat
-        if seat is None or self._phase is not None:
-            return status.frame
-        return mask(status.frame, seat)
-
     def _show_frame(self, status):
         if status.frame is None:
             self._photo = None
@@ -202,7 +163,7 @@ class Window:
             return
         from PIL import Image, ImageTk
 
-        image = Image.fromarray(self.preview_frame(status)[:, ::-1, ::-1].copy())  # mirrored, BGR → RGB
+        image = Image.fromarray(status.frame[:, ::-1, ::-1].copy())  # mirrored, BGR → RGB
         image.thumbnail(PREVIEW)
         self._photo = ImageTk.PhotoImage(image, master=self.root)
         self._preview.configure(image=self._photo, text="")

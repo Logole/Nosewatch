@@ -17,10 +17,6 @@ class Engine:
         self.now_status = Status(State.ACTIVE, 0.01, frame=numpy.zeros((480, 640, 3), numpy.uint8))
         self.values, self.applied, self.capturing, self.resumed = [], [], False, 0
         self.watching = None
-        self.seats, self._seat = [], None
-
-    def captured_seat(self):
-        return self._seat
 
     def set_watching(self, watching):
         self.watching = watching
@@ -36,7 +32,6 @@ class Engine:
 
     def end_capture(self):
         self.capturing = False
-        self._seat = self.seats.pop(0) if self.seats else None
         return self.values.pop(0)
 
     def apply_settings(self, settings):
@@ -135,3 +130,27 @@ def test_rest_is_shown(make):
     engine.now_status = replace(engine.now_status, resting=True, openness=None, frame=None)
     window.refresh()
     assert "Power-saving break" in window.state_text.get()
+
+
+def test_second_calibration_start_is_ignored(make):
+    window, engine, clock, path = make
+    engine.values = [[0.02] * 20, [0.22] * 20]
+    window.start_calibration()
+    window.start_calibration()
+    for _ in range(80):
+        clock[0] += 0.25
+        window.refresh()
+    assert engine.values == [] and engine.resumed == 1
+
+
+def test_there_is_no_seat_button_any_more(make):
+    window = make[0]
+
+    def texts(widget):
+        for child in widget.winfo_children():
+            if "text" in child.keys():
+                yield str(child.cget("text"))
+            yield from texts(child)
+
+    found = list(texts(window.root))
+    assert "Calibrate" in found and not any("seat" in text.lower() for text in found)

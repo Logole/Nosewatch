@@ -62,8 +62,7 @@ def run() -> None:
 
     # The tray menu runs in its own thread; window actions go through this queue.
     actions = queue.Queue()
-    tray = Tray(engine, on_open=lambda: actions.put(window.show), on_quit=lambda: actions.put(root.quit),
-                on_seat=lambda: actions.put(window.start_seat_capture))
+    tray = Tray(engine, on_open=lambda: actions.put(window.show), on_quit=lambda: actions.put(root.quit))
     stop = threading.Event()
     worker = threading.Thread(target=engine.run, args=(stop,), daemon=True)
     ticks = 0

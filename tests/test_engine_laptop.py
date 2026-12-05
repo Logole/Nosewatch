@@ -115,3 +115,12 @@ def test_run_waits_longer_during_rest():
     stop = Stop()
     s.engine.run(stop)
     assert stop.waits == [REST_POLL_S]
+
+
+def test_capture_from_rest_reads_at_once():
+    s = Laptop()
+    s.tick(60)
+    reads = s.camera.reads
+    s.engine.begin_capture()
+    s.tick()
+    assert s.camera.reads == reads + 1
