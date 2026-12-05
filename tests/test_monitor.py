@@ -29,7 +29,8 @@ def test_two_closed_samples_reset_and_end_alarm():
 
 
 def test_talking_never_alarms():
-    assert sounds(run(MouthMonitor(CFG), [0.5, 0.15] * 60)) == []
+    # syllables nearly close the mouth (threshold 0.1); a mouth that only jitters while open is not talking
+    assert sounds(run(MouthMonitor(CFG), [0.5, 0.12] * 60)) == []
 
 
 def test_short_open_phase_not_counted_in_stats():

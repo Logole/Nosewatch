@@ -10,6 +10,7 @@ CLOSE_SAMPLES = 2
 MOVE_WINDOW = 21  # about 3 s at engine.INTERVAL_S
 MOVE_SWINGS = 3
 SWING_FACTOR = 0.6
+DIP_FACTOR = 0.25 # a syllable closes the mouth below threshold + this many movement steps
 EPS = 1e-6
 
 
@@ -41,16 +42,20 @@ class Result:
     alarmed: bool = False  # alarm phase is running, also during a short dropout
 
 
-def count_swings(values, step: float) -> int:
-    """Counts clear changes of direction. Opening once: 1, one outlier: 2, talking: many."""
+def count_swings(values, step: float, dip_below: float = float("inf")) -> int:
+    """Counts clear changes of direction. Opening once: 1, one outlier: 2, talking: many.
+
+    A move counts only if its low end is below dip_below: far from the camera an open mouth jitters
+    without closing, which is not talking.
+    """
     swings = direction = 0
     low = high = None
     for value in values:
         low = value if low is None else min(low, value)
         high = value if high is None else max(high, value)
-        if direction <= 0 and value - low > step:
+        if direction <= 0 and value - low > step and low < dip_below:
             direction, swings, high = 1, swings + 1, value
-        elif direction >= 0 and high - value > step:
+        elif direction >= 0 and high - value > step and value < dip_below:
             direction, swings, low = -1, swings + 1, value
         elif direction > 0:
             low = value
@@ -136,7 +141,8 @@ class MouthMonitor:
 
     def _is_talking(self, openness: float) -> bool:
         self._window.append(openness)
-        return count_swings(self._window, self.config.movement_step * SWING_FACTOR) >= MOVE_SWINGS
+        dip = self.config.threshold + self.config.movement_step * DIP_FACTOR
+        return count_swings(self._window, self.config.movement_step * SWING_FACTOR, dip) >= MOVE_SWINGS
 
     def _result(self, state, play=False, monitored=0.0, open_delta=0.0, new_alarm=False) -> Result:
         return Result(state, self._open, self._open_for, play, monitored, open_delta, new_alarm, self._alarmed)
