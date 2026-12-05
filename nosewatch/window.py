@@ -16,6 +16,7 @@ from .storage import LIMITS, save_settings
 PREPARE_S = 3.0
 CAPTURE_S = 4.0
 PREVIEW = (480, 360)
+CALIBRATE_HINT = "Please calibrate: the app needs to learn your mouth (again)."
 STATE_TEXT = {
     State.ACTIVE: "Active",
     State.ALARM: "Alarm: close your mouth and breathe through your nose!",
@@ -76,7 +77,7 @@ class Window:
         self.mouth_text = tk.StringVar(self.root)
         self.message = tk.StringVar(self.root)
         if self.settings.open_ref is None:
-            self.message.set("Welcome! Please calibrate first so the app gets to know your mouth.")
+            self.message.set(CALIBRATE_HINT)
         ttk.Label(frame, textvariable=self.state_text, font=("Segoe UI", 12, "bold")).pack(pady=(8, 0))
         ttk.Label(frame, textvariable=self.mouth_text).pack()
         buttons = ttk.Frame(frame)

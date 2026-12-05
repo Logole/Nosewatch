@@ -38,7 +38,7 @@ taskbar so you can always see its colour.
 | yellow | can't see you (no face, turned away or camera busy) |
 | grey | paused |
 
-Right-click the icon to open, pause, resume, recapture your seat or quit. Closing the window does not quit the app.
+Right-click the icon to open, pause, resume or quit. Closing the window does not quit the app.
 
 ## Start with Windows
 
@@ -66,15 +66,16 @@ Instead of a sound you get a red frame around the main screen. The camera runs f
 - The frame is not visible over exclusive full-screen programs; on a projector other people see it.
 - The camera may capture other people. Check first whether that is allowed where you use it.
 
-## Only my face
+## Distance and head turns
 
-During calibration the app remembers where your face is and how big it is. After that only a crop around this seat is
-analysed; a face elsewhere or of a different size does not count. No facial features are stored.
+The app follows your face: it analyses only the area around it, and searches the whole picture and parts of it when the
+face is gone. The mouth is measured with depth, so turning your head changes the value less. Only a profile does not
+count. The camera is asked for 1280x720; a camera may deliver another size.
 
-- If you move your laptop or chair: **Recapture seat** (window or tray menu, about 4 seconds). Your face has to be the
-  nearest one to the camera while you do this.
-- Somebody who sits exactly in your seat, or leans into it, is still measured.
-- The camera still records other people in view; they are just not analysed.
+- If several people are visible, the app stays with the face it is following and switches only to a clearly nearer one.
+  While you are away or not found, somebody else can be measured, and everyone in view shows in the live picture.
+- Very far from the camera the mouth is only a few pixels wide and the result gets unreliable.
+- After an update that changes the measurement the app asks you to calibrate again.
 
 ## Limits
 

@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 FORMER_FOLDER = "Nasenwaechter"
+MEASURE_VERSION = 2  # raise it when openness values change: old calibrations are dropped
 LIMITS = {"delay_s": (2.0, 30.0), "repeat_s": (3.0, 60.0), "volume": (0.0, 1.0), "rest_s": (5.0, 60.0)}
 
 
@@ -21,7 +22,7 @@ def data_dir() -> Path:
 
 
 def _take_over(old: Path, new: Path) -> None:
-    """Copies settings and statistics of the former German version, so calibration is kept."""
+    """Copies settings and statistics of the former German version."""
     for name in ("settings.json", "stats.json"):
         if (old / name).is_file():
             shutil.copyfile(old / name, new / name)
@@ -72,6 +73,7 @@ class Settings:
     open_ref: float | None = None
     laptop_mode: bool = False
     rest_s: float = 20.0
+    measure_version: int = MEASURE_VERSION
 
 
 def load_settings(path: Path) -> Settings:
@@ -79,6 +81,8 @@ def load_settings(path: Path) -> Settings:
     settings = Settings()
     for field in fields(Settings):
         value = data.get(field.name)
+        if field.name == "measure_version":
+            continue
         if field.name == "laptop_mode":
             settings.laptop_mode = value is True
         elif field.name == "sound_path":
@@ -87,6 +91,8 @@ def load_settings(path: Path) -> Settings:
         elif is_number(value):
             low, high = LIMITS.get(field.name, (-math.inf, math.inf))
             setattr(settings, field.name, min(max(value, low), high))
+    if data.get("measure_version") != MEASURE_VERSION:
+        settings.closed_ref = settings.open_ref = None
     return settings
 
 
