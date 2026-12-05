@@ -1,9 +1,14 @@
-from nosewatch.camera import Camera
+from nosewatch.camera import HEIGHT_PROPERTY, WIDTH_PROPERTY, Camera
 
 
 class Fake:
-    def __init__(self, ok):
-        self.ok, self.released = ok, False
+    def __init__(self, ok, settable=True):
+        self.ok, self.released, self.settable, self.asked = ok, False, settable, {}
+
+    def set(self, key, value):
+        if not self.settable:
+            raise RuntimeError("not supported")
+        self.asked[key] = value
 
     def isOpened(self):
         return True
@@ -31,3 +36,18 @@ def test_exception_while_opening_is_retried():
     cam = Camera(opener=boom, retry_s=5)
     assert cam.read(0) is None
     cam.release()
+
+
+def test_higher_resolution_is_requested_once_per_opening():
+    fake = Fake(True)
+    cam = Camera(opener=lambda i: fake)
+    assert cam.read(0) == "frame"
+    assert fake.asked == {WIDTH_PROPERTY: 1280, HEIGHT_PROPERTY: 720}
+    fake.asked = {}
+    cam.read(1)
+    assert fake.asked == {}
+
+
+def test_camera_that_refuses_the_resolution_still_works():
+    cam = Camera(opener=lambda i: Fake(True, settable=False))
+    assert cam.read(0) == "frame"

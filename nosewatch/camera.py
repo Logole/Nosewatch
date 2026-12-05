@@ -2,6 +2,9 @@
 
 import logging
 
+WIDTH_PROPERTY, HEIGHT_PROPERTY = 3, 4  # cv2.CAP_PROP_FRAME_WIDTH and _HEIGHT
+RESOLUTION = {WIDTH_PROPERTY: 1280, HEIGHT_PROPERTY: 720}  # more pixels on the mouth at a distance
+
 
 def _open_default(index):
     import cv2
@@ -22,6 +25,7 @@ class Camera:
         try:
             if self._capture is None:
                 self._capture = self._opener(self._index)
+                self._request_resolution()
             if self._capture.isOpened():
                 ok, frame = self._capture.read()
                 if ok:
@@ -32,6 +36,14 @@ class Camera:
         self.release()
         self._next_try = now + self._retry_s
         return None
+
+    def _request_resolution(self) -> None:
+        """A camera that cannot do it delivers what it has; that is used as it is."""
+        try:
+            for key, value in RESOLUTION.items():
+                self._capture.set(key, value)
+        except Exception:
+            logging.warning("Resolution could not be set", exc_info=True)
 
     def release(self) -> None:
         capture, self._capture = self._capture, None
