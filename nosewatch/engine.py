@@ -9,7 +9,6 @@ from datetime import date
 from . import calibration, sound
 from .monitor import Config, MouthMonitor, State
 from .saver import Rhythm
-from .seat import Seat, median_seat
 from .storage import Settings
 
 INTERVAL_S = 0.14  # at 0.2 s fast syllables look like a mouth that is calmly open
@@ -28,7 +27,7 @@ class Status:
     paused_until: float | None = None
     reminder: bool = False  # laptop mode: show the red frame
     resting: bool = False   # laptop mode: camera is taking a break
-    capturing: bool = False  # capture in progress, the whole image is analysed
+    capturing: bool = False  # calibration recording in progress
 
 
 def make_config(settings: Settings) -> Config:
@@ -51,16 +50,12 @@ class Engine:
         self._paused = False
         self._paused_until = None
         self._capture = None
-        self._capture_seats, self._last_seats = [], []
-        self._seat = settings.seat
         self._laptop, self._rest_s = settings.laptop_mode, settings.rest_s
         self._rhythm = Rhythm()
         self._watching = False
         self._saw_something = False
-        self._start = clock()
-        self._last_ms = -1
         self._status = Status(State.BLIND)
-        self._updated = self._start
+        self._updated = clock()
 
     # Only the engine thread calls this; camera and detection run without the lock
     # so that the user interface does not freeze meanwhile.
@@ -78,18 +73,11 @@ class Engine:
             self._camera.release()
             return rest
 
-        with self._lock:
-            scanning, seat = self._capture is not None, self._seat
-
-        frame = value = found = None
+        frame = value = None
         try:
             frame = self._camera.read(now)
             if frame is not None:
-                self._last_ms = max(int((now - self._start) * 1000), self._last_ms + 1)
-                if scanning:
-                    value, found = self._tracker.scan(frame, self._last_ms)
-                else:
-                    value = self._tracker.measure(frame, self._last_ms, seat)
+                value = self._tracker.measure(frame, now)
         except Exception:
             logging.exception("Measurement failed")
 
@@ -99,10 +87,8 @@ class Engine:
             if self._paused:
                 self._status = Status(State.PAUSED, paused_until=self._paused_until)
             elif self._capture is not None:
-                if scanning and value is not None:
+                if value is not None:
                     self._capture.append(value)
-                if found is not None:
-                    self._capture_seats.append(found)
                 self._monitor.reset()
                 state = State.BLIND if value is None else State.ACTIVE
                 self._status = Status(state, value, frame=frame, capturing=True)
@@ -188,7 +174,6 @@ class Engine:
         with self._lock:
             self._alarm = alarm
             self._monitor.config = make_config(settings)
-            self._seat = settings.seat
             self._monitor.reset()
             self._laptop, self._rest_s = settings.laptop_mode, settings.rest_s
             self._new_window()
@@ -206,15 +191,9 @@ class Engine:
 
     def begin_capture(self) -> None:
         with self._lock:
-            self._capture, self._capture_seats = [], []
+            self._capture = []
 
     def end_capture(self) -> list[float]:
         with self._lock:
             values, self._capture = self._capture or [], None
-            self._last_seats = self._capture_seats
             return values
-
-    def captured_seat(self) -> Seat | None:
-        """The seat seen during the last capture."""
-        with self._lock:
-            return median_seat(self._last_seats)

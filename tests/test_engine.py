@@ -3,7 +3,6 @@ from datetime import date
 
 from nosewatch.engine import Engine
 from nosewatch.monitor import State
-from nosewatch.seat import Seat
 from nosewatch.storage import Settings
 
 
@@ -26,19 +25,11 @@ class Tracker:
     value = 0.2
     fail = False
 
-    found = Seat(0.5, 0.5, 0.2)
-
     def __init__(self):
-        self.times, self.seats, self.scans = [], [], 0
+        self.times = []
 
-    def scan(self, frame, t_ms):
-        self.times.append(t_ms)
-        self.scans += 1
-        return self.value, self.found
-
-    def measure(self, frame, t_ms, seat=None):
-        self.seats.append(seat)
-        self.times.append(t_ms)
+    def measure(self, frame, now_s):
+        self.times.append(now_s)
         if self.fail:
             self.fail = False
             raise RuntimeError("broken")
@@ -121,16 +112,16 @@ def test_tracker_error_does_not_stop_engine():
 def test_capture_collects_without_alarm():
     s = Setup()
     s.engine.begin_capture()
-    s.tick(40)
+    assert s.tick(40).capturing
     assert s.player.played == [] and s.stats.open_s == 0
     assert len(s.engine.end_capture()) == 40
+    assert not s.tick().capturing
 
 
-def test_tracker_timestamps_strictly_increase_even_if_clock_stands():
+def test_tracker_gets_the_current_time():
     s = Setup()
-    s.engine.step()
-    s.engine.step()
-    assert s.tracker.times[1] > s.tracker.times[0]
+    s.tick(2)
+    assert s.tracker.times == [0.25, 0.5]
 
 
 def test_new_settings_change_delay():

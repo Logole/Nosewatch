@@ -7,8 +7,6 @@ import shutil
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
-from .seat import Seat
-
 FORMER_FOLDER = "Nasenwaechter"
 LIMITS = {"delay_s": (2.0, 30.0), "repeat_s": (3.0, 60.0), "volume": (0.0, 1.0), "rest_s": (5.0, 60.0)}
 
@@ -74,23 +72,6 @@ class Settings:
     open_ref: float | None = None
     laptop_mode: bool = False
     rest_s: float = 20.0
-    seat_x: float | None = None
-    seat_y: float | None = None
-    seat_w: float | None = None
-
-    @property
-    def seat(self) -> Seat | None:
-        values = (self.seat_x, self.seat_y, self.seat_w)
-        if any(v is None for v in values):
-            return None
-        if not (0 <= self.seat_x <= 1 and 0 <= self.seat_y <= 1 and 0 < self.seat_w <= 1):
-            return None
-        return Seat(*values)
-
-    def set_seat(self, seat: Seat) -> None:
-        # landmarks can lie just outside the image at its edge; the protection would silently be lost
-        self.seat_x, self.seat_y = min(max(seat.x, 0.0), 1.0), min(max(seat.y, 0.0), 1.0)
-        self.seat_w = min(seat.width, 1.0)
 
 
 def load_settings(path: Path) -> Settings:

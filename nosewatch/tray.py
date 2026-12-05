@@ -16,7 +16,7 @@ def _image(color):
 
 
 class Tray:
-    def __init__(self, engine, on_open, on_quit, on_seat):
+    def __init__(self, engine, on_open, on_quit):
         item = pystray.MenuItem
         menu = pystray.Menu(
             item("Open", lambda: on_open(), default=True),
@@ -25,7 +25,6 @@ class Tray:
             item("Pause for 1 hour", lambda: engine.pause(60 * 60)),
             item("Pause until resumed", lambda: engine.pause(None)),
             item("Resume", lambda: engine.resume()),
-            item("Recapture seat", lambda: on_seat()),
             pystray.Menu.SEPARATOR,
             item("Quit", lambda: on_quit()),
         )
